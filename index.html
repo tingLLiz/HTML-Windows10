@@ -2,11 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>High-quality imitation of Windows 10</title>
 <link rel="icon" href="https://ts2.tc.mm.bing.net/th/id/OIP-C._F_WH9ljzMJrPcCiCq0o1AAAAA?r=0&rs=1&pid=ImgDetMain&o=7&rm=3">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
   body {
     font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     overflow: hidden;
@@ -2340,55 +2344,99 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
   let ring = null;
   let ringShown = false;
   let startTarget = null;
+  let startX = 0, startY = 0;
+  let lastTouchTime = 0;
+  const MOVE_LIMIT = 12;
 
   function clearRing() {
     if (ring) { ring.remove(); ring = null; }
   }
-
-  document.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
-    if (e.target.closest('.window textarea, .window input, #start-menu, .window .save-bar, .window-titlebar')) return;
-    startTarget = e.target;
+  function cancelPress() {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    clearRing();
+    ringShown = false;
+  }
+  function guard(target) {
+    if (!(target instanceof Element)) return null;
+    return target.closest('.window textarea, .window input, #start-menu, .window .save-bar, .window-titlebar');
+  }
+  function pressStart(x, y, target) {
+    startX = x; startY = y; startTarget = target;
     lpTimer = setTimeout(() => {
       ringShown = true;
       ring = document.createElement('div');
       ring.className = 'lp-ring';
-      ring.style.left = e.clientX + 'px';
-      ring.style.top = e.clientY + 'px';
+      ring.style.left = x + 'px';
+      ring.style.top = y + 'px';
       ring.innerHTML = '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/></svg>';
       document.body.appendChild(ring);
       requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.add('go')));
       ring.addEventListener('transitionend', clearRing);
     }, 200);
-  });
+  }
+  function releasePress(x, y) {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    if (ringShown) {
+      ringShown = false;
+      clearRing();
+      const target = startTarget;
+      const suppressClick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+      document.addEventListener('click', suppressClick, true);
+      setTimeout(() => document.removeEventListener('click', suppressClick, true), 0);
+      target.dispatchEvent(new MouseEvent('contextmenu', {
+        clientX: x, clientY: y, bubbles: true, cancelable: true
+      }));
+    }
+  }
 
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (Date.now() - lastTouchTime < 800) return;
+    if (guard(e.target)) return;
+    pressStart(e.clientX, e.clientY, e.target);
+  });
   document.addEventListener('mousemove', (e) => {
     if (ring) {
       ring.style.left = e.clientX + 'px';
       ring.style.top = e.clientY + 'px';
     }
   });
-
   document.addEventListener('mouseup', (e) => {
-    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
-    if (ringShown) {
-      ringShown = false;
-      clearRing();
-      const target = startTarget || e.target;
-      const suppressClick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
-      document.addEventListener('click', suppressClick, true);
-      setTimeout(() => document.removeEventListener('click', suppressClick, true), 0);
-      target.dispatchEvent(new MouseEvent('contextmenu', {
-        clientX: e.clientX, clientY: e.clientY, bubbles: true, cancelable: true
-      }));
-    }
+    if (Date.now() - lastTouchTime < 800) return;
+    releasePress(e.clientX, e.clientY);
   });
+  document.addEventListener('mouseleave', cancelPress);
 
-  document.addEventListener('mouseleave', () => {
-    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
-    clearRing();
-    ringShown = false;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    if (guard(e.target)) return;
+    const t = e.touches[0];
+    lastTouchTime = Date.now();
+    pressStart(t.clientX, t.clientY, e.target);
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (!t) return;
+    if (ring) {
+      ring.style.left = t.clientX + 'px';
+      ring.style.top = t.clientY + 'px';
+    }
+    if (lpTimer && Math.hypot(t.clientX - startX, t.clientY - startY) > MOVE_LIMIT) cancelPress();
+  }, { passive: true });
+
+  document.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0];
+    lastTouchTime = Date.now();
+    if (t) releasePress(t.clientX, t.clientY);
   });
+  document.addEventListener('touchcancel', cancelPress);
+
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length >= 2) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('dblclick', (e) => e.preventDefault());
 })();
 </script>
 </body>
