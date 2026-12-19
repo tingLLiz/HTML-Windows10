@@ -623,6 +623,15 @@
     min-width: 160px;
     z-index: 2000;
     font-size: 12px;
+    animation: menuFadeIn 0.15s ease;
+  }
+  .context-menu.closing {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  @keyframes menuFadeIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to   { opacity: 1; transform: scale(1); }
   }
   .context-menu-item {
     padding: 6px 24px;
@@ -771,13 +780,15 @@
   .lp-ring {
     position: fixed; width: 44px; height: 44px;
     margin: -22px 0 0 -22px; z-index: 9000; pointer-events: none;
+    filter: drop-shadow(0 0 4px rgba(0,0,0,0.9)) drop-shadow(0 0 10px rgba(0,0,0,0.5));
   }
   .lp-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .lp-ring circle {
     fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round;
     stroke-dasharray: 125.66; stroke-dashoffset: 125.66;
   }
-  .lp-ring.go circle { transition: stroke-dashoffset 2s linear; stroke-dashoffset: 0; }
+  .lp-ring.go circle { transition: stroke-dashoffset 0.5s linear; stroke-dashoffset: 0; }
+  .lp-ring.fade { opacity: 0; transition: opacity 0.15s ease; }
 </style>
 </head>
 <body class="no-cursor">
@@ -785,8 +796,8 @@
 <div id="boot-screen">
   <div class="boot-logo-wrap">
     <img class="boot-logo"
-         src="https://ts1.tc.mm.bing.net/th/id/OIP-C.wiQ-Z_KPRILLDi5_78wU1gHaEK?r=0&rs=1&pid=ImgDetMain&o=7&rm=3"
-         alt="Windows 10 Logo">
+         src="https://www.dians.net/upload/forum/1.png"
+         alt="Boot Logo">
   </div>
   <div class="loading-dots">
     <span></span><span></span><span></span><span></span><span></span>
@@ -959,7 +970,12 @@ const DEFAULT_VFS = {
           'User': {
             type: 'folder',
             children: {
-              'Desktop': { type: 'folder', children: {} },
+              'Desktop': {
+                type: 'folder',
+                children: {
+                  '示例.bat': { type: 'file', content: '@echo off\necho 这是一个批处理示例\ndir\npause\n' }
+                }
+              },
               'Documents': {
                 type: 'folder',
                 children: {
@@ -1086,6 +1102,10 @@ function enterDesktop() {
   renderDesktopItems();
   updateClock();
   setInterval(updateClock, 1000);
+  setInterval(() => {
+    renderDesktopItems();
+    refreshOpenExplorers();
+  }, 2000);
 }
 
 function lockScreen() {
@@ -1385,6 +1405,7 @@ function closeWindow(id) {
   const el = record.el;
   closingIds.add(id);
   el.classList.remove('minimized');
+  el.style.animation = '';
   el.classList.add('closing');
   renderTaskbar();
   setTimeout(() => {
@@ -1416,8 +1437,6 @@ function toggleMaximize(id) {
   if (!record) return;
   const el = record.el;
   const maxBtn = el.querySelector('.btn-max');
-
-  el.style.animation = 'none';
 
   if (el.dataset.maximized === 'true') {
     el.style.left = el.dataset.prevLeft + 'px';
@@ -1486,8 +1505,10 @@ let currentMenu = null;
 
 function removeContextMenu() {
   if (currentMenu) {
-    currentMenu.remove();
+    const menu = currentMenu;
     currentMenu = null;
+    menu.classList.add('closing');
+    setTimeout(() => menu.remove(), 120);
   }
   document.removeEventListener('click', onGlobalClickForMenu);
 }
@@ -1665,12 +1686,16 @@ function showFileContextMenu(x, y, win, path, name, type) {
     if (isPyFile(name)) {
       items.push({ label: '编辑', action: () => openPythonEditor(name, (child && child.content) || '', child) });
       items.push({ label: '运行', action: () => openPythonRunner(name, child) });
+    } else if (isBatFile(name)) {
+      items.push({ label: '编辑', action: () => openNotepad(name, (child && child.content) || '', child) });
+      items.push({ label: '运行', action: () => runBatFile(name, child) });
     } else {
       items.push({ label: '编辑', action: () => openNotepad(name, (child && child.content) || '', child) });
     }
   }
 
   items.push({ separator: true });
+  items.push({ label: '复制', action: () => copyNodeToClipboard(path, name) });
   items.push({ label: '重命名', action: () => {
     showRenameDialog(name, (newName) => {
       if (newName !== name) {
@@ -1690,6 +1715,10 @@ function showBlankContextMenu(x, y, win, path) {
     { label: '新建文件夹', action: () => newFolder(win, path) },
     { label: '新建文本文档', action: () => newFile(win, path) },
     { label: '新建 Python 脚本 (.py)', action: () => newPyFile(win, path) },
+    { label: '新建批处理 (.bat)', action: () => newBatFile(win, path) },
+    { label: '粘贴', action: () => {
+      if (!pasteNodeTo(path)) openToast('剪贴板为空');
+    }},
     { separator: true },
     { label: '刷新', action: () => {
       renderExplorerFiles(win, path);
@@ -1764,6 +1793,25 @@ function newPyFile(win, path) {
   refreshOpenExplorers();
 }
 
+function newBatFile(win, path) {
+  const node = getNode(path);
+  if (!node) return;
+  let name = '批处理.bat';
+  let i = 1;
+  while (node.children[name]) {
+    name = '批处理 (' + i + ').bat';
+    i++;
+  }
+  node.children[name] = { type: 'file', content: '@echo off\necho Hello, Batch!\n' };
+  saveVFS();
+  if (win && win._explorer) {
+    renderExplorerFiles(win, path);
+    renderNavTree(win, path);
+  }
+  renderDesktopItems();
+  refreshOpenExplorers();
+}
+
 function renameNode(win, path, oldName, newName) {
   const node = getNode(path);
   if (!node || !node.children[oldName]) return;
@@ -1820,7 +1868,7 @@ function buildTree(ul, node, path, activePath, win) {
     item.className = 'nav-item' + (isActive ? ' active' : '');
     item.innerHTML = `
       <span class="arrow ${hasChildren ? '' : 'hidden'}">▶</span>
-      ${child.type === 'folder' ? getFolderIcon() : getFileIcon()}
+      ${child.type === 'folder' ? getFolderIcon() : (isPyFile(name) ? getPyBigIcon() : (isBatFile(name) ? getBatBigIcon() : getFileIcon()))}
       <span>${name}</span>
     `;
     li.appendChild(item);
@@ -1837,6 +1885,8 @@ function buildTree(ul, node, path, activePath, win) {
       } else {
         if (isPyFile(name)) {
           openPythonEditor(name, child.content || '', child);
+        } else if (isBatFile(name)) {
+          runBatFile(name, child);
         } else {
           openNotepad(name, (child.content) || '', child);
         }
@@ -1888,10 +1938,12 @@ function renderExplorerFiles(win, path) {
     item.dataset.name = name;
     item.dataset.type = child.type;
     const isFolder = child.type === 'folder';
+    const iconHtml = isFolder ? getBigFolderIcon() : (isPyFile(name) ? getPyBigIcon() : (isBatFile(name) ? getBatBigIcon() : getBigFileIcon()));
+    const metaText = isFolder ? '文件夹' : (isPyFile(name) ? 'Python 脚本' : (isBatFile(name) ? '批处理' : '文件'));
     item.innerHTML = `
-      ${isFolder ? getBigFolderIcon() : (isPyFile(name) ? getPyBigIcon() : getBigFileIcon())}
+      ${iconHtml}
       <div class="name">${name}</div>
-      <div class="meta">${isFolder ? '文件夹' : (isPyFile(name) ? 'Python 脚本' : '文件')}</div>
+      <div class="meta">${metaText}</div>
     `;
 
     bindCustomDblClick(item, () => {
@@ -1903,6 +1955,8 @@ function renderExplorerFiles(win, path) {
         renderNavTree(win, childPath);
       } else if (isPyFile(name)) {
         openPythonRunner(name, child);
+      } else if (isBatFile(name)) {
+        runBatFile(name, child);
       } else {
         openNotepad(name, (child.content) || '', child);
       }
@@ -1938,6 +1992,74 @@ function refreshOpenExplorers() {
       renderNavTree(w.el, path);
     }
   });
+}
+
+let clipboard = null;
+
+function deepCloneNode(node) {
+  return JSON.parse(JSON.stringify(node));
+}
+
+function basenameOf(path) {
+  const parts = path.replace(/\\/g, '/').split('/').filter(Boolean);
+  return parts.pop() || '';
+}
+
+function globalResolvePath(target, basePath) {
+  if (/^[a-zA-Z]:\\/.test(target)) {
+    return target.charAt(0).toUpperCase() + ':' + target.slice(2);
+  }
+  const baseParts = (basePath || 'C:\\').split('\\').filter(Boolean);
+  const targetParts = target.split('\\').filter(Boolean);
+  for (const p of targetParts) {
+    if (p === '..') {
+      if (baseParts.length > 1) baseParts.pop();
+    } else if (p !== '.') {
+      baseParts.push(p);
+    }
+  }
+  return baseParts.join('\\') + (baseParts.length > 1 ? '' : '\\');
+}
+
+function copyNodeToClipboard(path, name) {
+  const node = getNode(path);
+  if (!node || !node.children[name]) return false;
+  clipboard = { name: name, node: deepCloneNode(node.children[name]) };
+  return true;
+}
+
+function pasteNodeTo(targetPath) {
+  if (!clipboard) return false;
+  const parent = getNode(targetPath);
+  if (!parent || parent.type !== 'folder') return false;
+  let name = clipboard.name;
+  let i = 1;
+  while (parent.children[name]) {
+    const dot = name.lastIndexOf('.');
+    if (dot > 0) {
+      name = name.slice(0, dot) + ' (' + i + ')' + name.slice(dot);
+    } else {
+      name = name + ' (' + i + ')';
+    }
+    i++;
+  }
+  parent.children[name] = deepCloneNode(clipboard.node);
+  saveVFS();
+  renderDesktopItems();
+  refreshOpenExplorers();
+  return true;
+}
+
+function isBatFile(name) {
+  return /\.bat$/i.test(name);
+}
+
+function getBatBigIcon() {
+  return `<svg viewBox="0 0 48 48" width="36" height="36">
+    <rect x="8" y="6" width="32" height="36" rx="4" fill="#1b1b1b"/>
+    <path d="M13 15h22M13 21h16M13 27h19" stroke="#00cc66" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M13 33l5-4-5-4" stroke="#00cc66" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
 }
 
 function createDesktopFolder() {
@@ -1985,6 +2107,21 @@ function createDesktopPyFile() {
   refreshOpenExplorers();
 }
 
+function createDesktopBatFile() {
+  const node = getDesktopNode();
+  if (!node) return;
+  let name = '批处理.bat';
+  let i = 1;
+  while (node.children[name]) {
+    name = '批处理 (' + i + ').bat';
+    i++;
+  }
+  node.children[name] = { type: 'file', content: '@echo off\necho Hello, Batch!\n' };
+  saveVFS();
+  renderDesktopItems();
+  refreshOpenExplorers();
+}
+
 function renameDesktopItem(oldName, newName) {
   const node = getDesktopNode();
   if (!node || !node.children[oldName]) return;
@@ -2027,23 +2164,28 @@ function renderDesktopItems() {
     const div = document.createElement('div');
     div.className = 'desktop-icon desktop-dynamic';
     div.innerHTML = `
-      ${isFolder ? getBigFolderIcon() : (isPyFile(name) ? getPyBigIcon() : getBigFileIcon())}
+      ${isFolder ? getBigFolderIcon() : (isPyFile(name) ? getPyBigIcon() : (isBatFile(name) ? getBatBigIcon() : getBigFileIcon()))}
       <span>${name}</span>
     `;
 
     div.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const desktopPath = 'C:\\Users\\User\\Desktop';
       const items = [];
       if (isFolder) {
-        items.push({ label: '打开', action: () => openExplorer('C:\\Users\\User\\Desktop\\' + name) });
+        items.push({ label: '打开', action: () => openExplorer(desktopPath + '\\' + name) });
       } else if (isPyFile(name)) {
         items.push({ label: '编辑', action: () => openPythonEditor(name, child.content || '', child) });
         items.push({ label: '运行', action: () => openPythonRunner(name, child) });
+      } else if (isBatFile(name)) {
+        items.push({ label: '编辑', action: () => openNotepad(name, child.content || '', child) });
+        items.push({ label: '运行', action: () => runBatFile(name, child) });
       } else {
         items.push({ label: '编辑', action: () => openNotepad(name, child.content || '', child) });
       }
       items.push({ separator: true });
+      items.push({ label: '复制', action: () => copyNodeToClipboard(desktopPath, name) });
       items.push({ label: '重命名', action: () => {
         showRenameDialog(name, (newName) => {
           if (newName !== name) renameDesktopItem(name, newName);
@@ -2058,6 +2200,8 @@ function renderDesktopItems() {
         openExplorer('C:\\Users\\User\\Desktop\\' + name);
       } else if (isPyFile(name)) {
         openPythonRunner(name, child);
+      } else if (isBatFile(name)) {
+        runBatFile(name, child);
       } else {
         openNotepad(name, child.content || '', child);
       }
@@ -2670,6 +2814,8 @@ function openTerminal() {
           openExplorer(startPath);
         } else if (/\.py$/i.test(startTarget)) {
           openPythonRunner(startTarget.split('\\').pop(), startNode);
+        } else if (/\.bat$/i.test(startTarget)) {
+          runBatFile(startTarget.split('\\').pop(), startNode);
         } else {
           openNotepad(startTarget.split('\\').pop(), startNode.content || '', startNode);
         }
@@ -2705,6 +2851,80 @@ function openTerminal() {
         break;
       }
 
+      case 'help': {
+        appendLine('可用命令:');
+        appendLine('  cd "路径"            切换当前目录');
+        appendLine('  dir                  列出当前目录文件');
+        appendLine('  ren "旧名" "新名"    重命名文件');
+        appendLine('  del "文件名"         删除文件');
+        appendLine('  copy "原位置" "目标" 复制文件或文件夹');
+        appendLine('  start "路径"         打开文件或文件夹');
+        appendLine('  edit "文件名"        编辑文件');
+        appendLine('  python               打开 Python 运行器');
+        appendLine('  cls                  清空终端屏幕');
+        appendLine('  help                 显示本帮助');
+        break;
+      }
+
+      case 'copy': {
+        const parsed = parseQuotedArgs(cmd);
+        if (parsed.error) {
+          showError(cmd, parsed.errorStart + 1, parsed.errorEnd + 1, parsed.error);
+          return;
+        }
+        if (parsed.args.length < 2) {
+          showError(cmd, 1, command.length, '命令语法不正确，缺少参数');
+          return;
+        }
+        const srcArg = parsed.args[0];
+        const dstArg = parsed.args[1];
+        if (!srcArg.quoted) {
+          showError(cmd, srcArg.start + 1, srcArg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        if (!dstArg.quoted) {
+          showError(cmd, dstArg.start + 1, dstArg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        const srcPath = resolvePath(srcArg.value);
+        const srcNode = getNode(srcPath);
+        if (!srcNode) {
+          showError(cmd, srcArg.start + 1, srcArg.end + 1, '系统找不到指定文件');
+          return;
+        }
+        const dstPath = resolvePath(dstArg.value);
+        const dstNode = getNode(dstPath);
+        let parent, newName;
+        if (dstNode && dstNode.type === 'folder') {
+          parent = dstNode;
+          newName = basenameOf(srcPath);
+        } else {
+          const parentPath = dstPath.split('\\').slice(0, -1).join('\\');
+          parent = getNode(parentPath);
+          newName = basenameOf(dstPath);
+        }
+        if (!parent) {
+          showError(cmd, dstArg.start + 1, dstArg.end + 1, '系统找不到指定路径');
+          return;
+        }
+        let i = 1;
+        while (parent.children[newName]) {
+          const dot = newName.lastIndexOf('.');
+          newName = dot > 0 ? newName.slice(0, dot) + ' (' + i + ')' + newName.slice(dot) : newName + ' (' + i + ')';
+          i++;
+        }
+        parent.children[newName] = deepCloneNode(srcNode);
+        saveVFS();
+        refreshOpenExplorers();
+        renderDesktopItems();
+        break;
+      }
+
+      case 'python': {
+        openPythonRunner();
+        break;
+      }
+
       default:
         showError(cmd, 1, command.length, '不是内部或外部命令');
         break;
@@ -2726,6 +2946,140 @@ function openTerminal() {
   setTimeout(() => term.input.focus(), 100);
 }
 
+function runBatFile(name, node) {
+  closeStartMenu();
+  const win = createWindow({
+    title: name + ' - 批处理',
+    icon: `<svg viewBox="0 0 24 24" fill="#00cc66" width="14" height="14"><path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm2 2l4 3-4 3V8z"/></svg>`,
+    width: 600, height: 380,
+    contentHTML: `<div class="terminal-body"><div class="terminal-output"></div></div>`,
+    appId: 'bat'
+  });
+
+  const output = win.querySelector('.terminal-output');
+  const body = win.querySelector('.terminal-body');
+  const state = { path: 'C:\\Users\\User\\Desktop' };
+
+  function out(text, err) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    if (err) div.className = 'terminal-err';
+    output.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function parseArgs(line) {
+    const args = [];
+    let i = 0;
+    const len = line.length;
+    while (i < len && /\s/.test(line[i])) i++;
+    while (i < len && !/\s/.test(line[i])) i++;
+    while (i < len) {
+      while (i < len && /\s/.test(line[i])) i++;
+      if (i >= len) break;
+      if (line[i] === '"') {
+        i++;
+        let val = '';
+        while (i < len && line[i] !== '"') { val += line[i]; i++; }
+        i++;
+        args.push({ value: val, quoted: true });
+      } else {
+        let val = '';
+        while (i < len && !/\s/.test(line[i])) { val += line[i]; i++; }
+        args.push({ value: val, quoted: false });
+      }
+    }
+    return args;
+  }
+
+  function doCopy(srcArg, dstArg) {
+    const srcPath = globalResolvePath(srcArg.value, state.path);
+    const srcNode = getNode(srcPath);
+    if (!srcNode) { out('系统找不到指定文件: ' + srcArg.value, true); return; }
+    const dstPath = globalResolvePath(dstArg.value, state.path);
+    const dstNode = getNode(dstPath);
+    let parent, newName;
+    if (dstNode && dstNode.type === 'folder') {
+      parent = dstNode;
+      newName = basenameOf(srcPath);
+    } else {
+      const parentPath = dstPath.split('\\').slice(0, -1).join('\\');
+      parent = getNode(parentPath);
+      newName = basenameOf(dstPath);
+    }
+    if (!parent) { out('系统找不到指定路径: ' + dstArg.value, true); return; }
+    if (parent.children[newName]) newName = basenameOf(srcPath);
+    let i = 1;
+    while (parent.children[newName]) {
+      const dot = newName.lastIndexOf('.');
+      newName = dot > 0 ? newName.slice(0, dot) + ' (' + i + ')' + newName.slice(dot) : newName + ' (' + i + ')';
+      i++;
+    }
+    parent.children[newName] = deepCloneNode(srcNode);
+    saveVFS();
+    renderDesktopItems();
+    refreshOpenExplorers();
+  }
+
+  const lines = (node.content || '').split(/\r?\n/);
+  out('批处理: ' + name);
+
+  lines.forEach(raw => {
+    let line = raw.trim();
+    if (!line) return;
+    if (/^@?echo\s+off/i.test(line)) return;
+    if (/^(rem|::)/i.test(line)) return;
+    const firstSpace = line.search(/\s/);
+    const cmd = (firstSpace === -1 ? line : line.slice(0, firstSpace)).toLowerCase();
+    const rest = firstSpace === -1 ? '' : line.slice(firstSpace + 1);
+    const args = parseArgs(rest);
+
+    if (cmd === 'echo') {
+      out(rest.replace(/^"|"$/g, ''));
+    } else if (cmd === 'cd') {
+      if (args[0]) {
+        const p = globalResolvePath(args[0].value, state.path);
+        const n = getNode(p);
+        if (n && n.type === 'folder') state.path = p;
+        else out('系统找不到指定路径', true);
+      }
+    } else if (cmd === 'dir') {
+      const dir = getNode(state.path);
+      if (!dir) { out('无法访问当前目录', true); return; }
+      Object.entries(dir.children).forEach(([n, c]) => {
+        out(c.type === 'folder' ? '  <DIR>    ' + n : '         ' + n);
+      });
+    } else if (cmd === 'ren' || cmd === 'rename') {
+      if (args.length < 2) { out('命令语法不正确', true); return; }
+      const parent = getNode(state.path);
+      if (!parent || !parent.children[args[0].value]) { out('系统找不到指定文件', true); return; }
+      parent.children[args[1].value] = parent.children[args[0].value];
+      delete parent.children[args[0].value];
+      saveVFS();
+      renderDesktopItems();
+      refreshOpenExplorers();
+    } else if (cmd === 'del' || cmd === 'delete') {
+      const parent = getNode(state.path);
+      if (!parent || !parent.children[args[0].value]) { out('系统找不到指定文件', true); return; }
+      delete parent.children[args[0].value];
+      saveVFS();
+      renderDesktopItems();
+      refreshOpenExplorers();
+    } else if (cmd === 'copy') {
+      if (args.length < 2) { out('命令语法不正确', true); return; }
+      doCopy(args[0], args[1]);
+    } else if (cmd === 'cls') {
+      output.innerHTML = '';
+    } else if (cmd === 'pause') {
+      out('请按任意键继续. . .');
+    } else {
+      out(cmd + ' 不是内部或外部命令，也不是可运行的程序', true);
+    }
+  });
+
+  out('批处理执行结束');
+}
+
 function openToast(msg) {}
 
 document.addEventListener('contextmenu', (e) => {
@@ -2738,6 +3092,10 @@ document.addEventListener('contextmenu', (e) => {
     { label: '新建文件夹', action: () => createDesktopFolder() },
     { label: '新建文本文档', action: () => createDesktopFile() },
     { label: '新建 Python 脚本 (.py)', action: () => createDesktopPyFile() },
+    { label: '新建批处理 (.bat)', action: () => createDesktopBatFile() },
+    { label: '粘贴', action: () => {
+      if (!pasteNodeTo('C:\\Users\\User\\Desktop')) openToast('剪贴板为空');
+    }},
     { separator: true },
     { label: '刷新', action: () => { renderDesktopItems(); openToast('刷新桌面'); } }
   ]);
@@ -2824,8 +3182,8 @@ document.addEventListener('dragstart', (e) => {
       tile.style.setProperty('--mouse-x', lx + 'px');
       tile.style.setProperty('--mouse-y', ly + 'px');
       if (pressed) {
-        const relX = (lx / rect.width) - 0.5;
-        const relY = (ly / rect.height) - 0.5;
+        const relX = Math.max(-0.5, Math.min(0.5, lx / rect.width - 0.5));
+        const relY = Math.max(-0.5, Math.min(0.5, ly / rect.height - 0.5));
         s.nx = relX * maxTilt * 2;
         s.ny = -relY * maxTilt * 2;
         s.ns = 0.97;
@@ -2862,7 +3220,12 @@ document.addEventListener('dragstart', (e) => {
     }, { passive: true });
     tile.addEventListener('touchmove', (e) => {
       const t = e.touches[0];
-      setTarget(t.clientX, t.clientY, true);
+      const rect = tile.getBoundingClientRect();
+      if (t.clientX < rect.left || t.clientX > rect.right || t.clientY < rect.top || t.clientY > rect.bottom) {
+        clearTile();
+      } else {
+        setTarget(t.clientX, t.clientY, true);
+      }
     }, { passive: true });
 
     tile.addEventListener('touchend', clearTile);
@@ -2884,6 +3247,7 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
   let lpTimer = null;
   let ring = null;
   let ringShown = false;
+  let lpCompleted = false;
   let startTarget = null;
   let startX = 0, startY = 0;
   let lastTouchTime = 0;
@@ -2896,6 +3260,7 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
     if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
     clearRing();
     ringShown = false;
+    lpCompleted = false;
   }
   function guard(target) {
     if (!(target instanceof Element)) return null;
@@ -2903,6 +3268,7 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
   }
   function pressStart(x, y, target) {
     startX = x; startY = y; startTarget = target;
+    lpCompleted = false;
     lpTimer = setTimeout(() => {
       ringShown = true;
       ring = document.createElement('div');
@@ -2912,21 +3278,30 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
       ring.innerHTML = '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/></svg>';
       document.body.appendChild(ring);
       requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.add('go')));
-      ring.addEventListener('transitionend', clearRing);
-    }, 200);
+      ring.addEventListener('transitionend', (ev) => {
+        if (ev.propertyName !== 'stroke-dashoffset') return;
+        lpCompleted = true;
+        ring.classList.add('fade');
+        setTimeout(clearRing, 150);
+      });
+    }, 500);
   }
   function releasePress(x, y) {
     if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
     if (ringShown) {
       ringShown = false;
+      const completed = lpCompleted;
+      lpCompleted = false;
       clearRing();
       const target = startTarget;
       const suppressClick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
       document.addEventListener('click', suppressClick, true);
       setTimeout(() => document.removeEventListener('click', suppressClick, true), 0);
-      target.dispatchEvent(new MouseEvent('contextmenu', {
-        clientX: x, clientY: y, bubbles: true, cancelable: true
-      }));
+      if (!completed) {
+        target.dispatchEvent(new MouseEvent('contextmenu', {
+          clientX: x, clientY: y, bubbles: true, cancelable: true
+        }));
+      }
     }
   }
 
