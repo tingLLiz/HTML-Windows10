@@ -241,7 +241,7 @@
 
   #start-menu {
     position: fixed; left: 0; bottom: 48px;
-    width: 420px; height: 540px;
+    width: 620px; height: 540px;
     background: rgba(30, 30, 30, 0.92);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -255,37 +255,77 @@
   }
   #start-menu.open { transform: translateY(0); opacity: 1; }
 
-  .start-sidebar {
-    width: 48px;
-    background: rgba(0,0,0,0.2);
-    display: flex; flex-direction: column;
-    align-items: center; padding: 12px 0;
-    gap: 4px;
+  .start-app-list {
+    width: 260px;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 8px 0 48px 16px;
+    position: relative;
   }
-  .sidebar-btn {
-    width: 36px; height: 36px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: default;
-    color: rgba(255,255,255,0.7);
-    transition: background 0.15s, color 0.15s;
-  }
-  .sidebar-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
-  .sidebar-btn svg { width: 18px; height: 18px; }
-  .sidebar-spacer { flex: 1; }
+  .start-app-list::-webkit-scrollbar { width: 4px; }
+  .start-app-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); }
 
-  #start-menu .sidebar-btn svg,
-  #start-menu .sidebar-btn svg * {
-    fill: #FFFFFF !important;
-    stroke: #FFFFFF !important;
-    stroke-width: 1.2px;
-    stroke-linejoin: round;
+  .app-group { margin-bottom: 4px; }
+  .group-letter {
+    padding: 6px 16px 6px 16px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.6);
+    font-weight: 500;
   }
+  .app-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px 6px 16px;
+    color: #fff;
+    font-size: 13px;
+    cursor: default;
+  }
+  .app-item:hover { background: rgba(255,255,255,0.1); }
+  .app-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+  .start-power-bottom {
+    position: absolute;
+    left: 0; bottom: 0;
+    width: 100%;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 10px;
+    color: #fff;
+    font-size: 13px;
+    cursor: default;
+    background: rgba(30, 30, 30, 0.92);
+  }
+  .start-power-bottom svg { width: 18px; height: 18px; }
+
+  .power-menu {
+    position: fixed;
+    left: 6px;
+    bottom: 96px;
+    background: #2b2b2b;
+    border: 1px solid rgba(255,255,255,0.15);
+    z-index: 2000;
+    min-width: 110px;
+    padding: 4px 0;
+    color: #fff;
+    font-size: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+  }
+  .power-menu-item {
+    padding: 8px 16px;
+    cursor: default;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .power-menu-item:hover { background: #0078D7; }
 
   .start-tiles {
     flex: 1;
     padding: 16px;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     grid-auto-rows: 64px;
     gap: 6px;
     align-content: start;
@@ -297,7 +337,7 @@
 
   .tile {
     position: relative;
-    background: #000000 !important;
+    background: rgba(30, 30, 30, 0.92);
     color: #ffffff;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
@@ -307,7 +347,8 @@
     padding: 4px;
     overflow: hidden;
     will-change: transform;
-    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
     border: 1px solid #333333;
   }
   .tile svg { width: 18px; height: 18px; margin-bottom: 2px; }
@@ -340,10 +381,10 @@
     position: absolute;
     inset: 0;
     background: radial-gradient(
-      70px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      120px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
       rgba(255, 255, 255, 0.16),
       rgba(0, 220, 255, 0.08) 45%,
-      transparent 75%
+      transparent 82%
     );
     pointer-events: none;
     opacity: 0;
@@ -351,7 +392,8 @@
     z-index: 0;
   }
 
-  .tile:hover::after {
+  .tile:hover::after,
+  .tile.touch-active::after {
     opacity: 1;
   }
 
@@ -364,34 +406,6 @@
   .tile.small { grid-column: span 1; grid-row: span 1; }
   .tile.medium { grid-column: span 2; grid-row: span 1; }
   .tile.wide { grid-column: span 2; grid-row: span 2; }
-
-  .tile.blue,
-  .tile.teal,
-  .tile.green,
-  .tile.purple,
-  .tile.orange {
-    background: #000000 !important;
-  }
-
-  .power-menu {
-    position: fixed;
-    left: 6px;
-    bottom: 96px;
-    background: #2b2b2b;
-    border: 1px solid rgba(255,255,255,0.15);
-    z-index: 2000;
-    min-width: 110px;
-    padding: 4px 0;
-    color: #fff;
-    font-size: 12px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.45);
-  }
-  .power-menu-item {
-    padding: 8px 16px;
-    cursor: default;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .power-menu-item:hover { background: #0078D7; }
 
   .window {
     position: absolute;
@@ -573,6 +587,33 @@
     width: 100%; height: 100%;
   }
 
+  .terminal-body {
+    background: #000;
+    color: #fff;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    padding: 8px;
+    height: 100%;
+    overflow-y: auto;
+    user-select: text;
+    -webkit-user-select: text;
+    line-height: 1.5;
+  }
+  .terminal-output { margin-bottom: 2px; }
+  .terminal-input-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .terminal-prompt { margin-right: 4px; white-space: pre; }
+  .terminal-input-text {
+    outline: none;
+    min-width: 1px;
+    white-space: pre;
+    flex: 1;
+  }
+  .terminal-err { color: #ff4444; }
+
   .context-menu {
     position: fixed;
     background: #fff;
@@ -593,6 +634,7 @@
 
   * { cursor: default !important; }
   .notepad-body,
+  .terminal-body,
   input,
   textarea,
   [contenteditable="true"] {
@@ -796,57 +838,97 @@
   </div>
 
   <div id="start-menu">
-    <div class="start-sidebar">
-      <div class="sidebar-spacer"></div>
-      <div class="sidebar-btn" title="电源" onclick="showPowerMenu(event)">
+    <div class="start-app-list">
+      <div class="app-group">
+        <div class="group-letter">M</div>
+        <div class="app-item" onclick="openTerminal()">
+          <svg viewBox="0 0 24 24" fill="#00cc66"><path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm2 2l4 3-4 3V8z"/></svg>
+          <span>命令提示符</span>
+        </div>
+      </div>
+      <div class="app-group">
+        <div class="group-letter">P</div>
+        <div class="app-item" onclick="openPythonRunner()">
+          <svg viewBox="0 0 24 24" fill="#2b8a3e"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+          <span>Python 运行器</span>
+        </div>
+        <div class="app-item" onclick="openPythonEditor()">
+          <svg viewBox="0 0 24 24" fill="#306998"><path d="M9.4 6.2A5.6 5.6 0 0 1 12 5.6c2.2 0 4-.9 4-2.6h2.6c0 2.6-1.8 4.2-4.4 4.9-1.7.4-2.7.6-2.7 2.1v.6h3.5c1.5 0 2.6.6 3.1 1.8.6 1.5.5 3.6-1 4.8-1.8 1.5-4.9 1.5-6.9 0-1.6-1.2-2.4-3.1-2-5.2.4-2.2 1.7-3.3 3.6-3.7z"/></svg>
+          <span>Python 编辑器</span>
+        </div>
+        <div class="app-item" onclick="openExplorer('C:\\Program Files')">
+          <svg viewBox="0 0 24 24" fill="#FFD43B"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/></svg>
+          <span>Program Files</span>
+        </div>
+      </div>
+      <div class="app-group">
+        <div class="group-letter">W</div>
+        <div class="app-item" onclick="openExplorer('C:\\Windows')">
+          <svg viewBox="0 0 24 24" fill="#0078D7"><path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></svg>
+          <span>Windows</span>
+        </div>
+      </div>
+      <div class="app-group">
+        <div class="group-letter">Z</div>
+        <div class="app-item" onclick="openExplorer('C:\\Users\\User\\Desktop')">
+          <svg viewBox="0 0 24 24" fill="#fff"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>
+          <span>桌面</span>
+        </div>
+      </div>
+
+      <div class="start-power-bottom" onclick="showPowerMenu(event)">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.59-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg>
       </div>
     </div>
 
     <div class="start-tiles">
-      <div class="tile small blue" onclick="openExplorer('C:\\\\')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
+      <div class="tile small blue" onclick="openExplorer('C:\\')">
+        <svg viewBox="0 0 24 24" fill="#FFD43B"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
         此电脑
       </div>
-      <div class="tile small teal" onclick="openExplorer('C:\\\\Users\\\\User\\\\Desktop')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>
+      <div class="tile small teal" onclick="openExplorer('C:\\Users\\User\\Desktop')">
+        <svg viewBox="0 0 24 24" fill="#4FC3F7"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>
         桌面
       </div>
-      <div class="tile small green" onclick="openExplorer('C:\\\\Users\\\\User\\\\Documents')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm0 2l4 4h-4V4z"/></svg>
+      <div class="tile small green" onclick="openExplorer('C:\\Users\\User\\Documents')">
+        <svg viewBox="0 0 24 24" fill="#4FC3F7"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm0 2l4 4h-4V4z"/></svg>
         文档
       </div>
-      <div class="tile small purple" onclick="openExplorer('C:\\\\Users\\\\User\\\\Pictures')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+      <div class="tile small purple" onclick="openExplorer('C:\\Users\\User\\Pictures')">
+        <svg viewBox="0 0 24 24" fill="#4FC3F7"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
         图片
       </div>
-      <div class="tile medium blue" onclick="openExplorer('C:\\\\Users\\\\User')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+      <div class="tile medium blue" onclick="openExplorer('C:\\Users\\User')">
+        <svg viewBox="0 0 24 24" fill="#FFD43B"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
         用户文件夹
       </div>
-      <div class="tile medium teal" onclick="openExplorer('C:\\\\Program Files')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/></svg>
+      <div class="tile medium teal" onclick="openExplorer('C:\\Program Files')">
+        <svg viewBox="0 0 24 24" fill="#FFD43B"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/></svg>
         Program Files
       </div>
-      <div class="tile medium green" onclick="openExplorer('C:\\\\Windows')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></svg>
+      <div class="tile medium green" onclick="openExplorer('C:\\Windows')">
+        <svg viewBox="0 0 24 24" fill="#0078D7"><path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></svg>
         Windows
       </div>
-      <div class="tile wide purple" onclick="openExplorer('C:\\\\Users\\\\User\\\\Music')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+      <div class="tile wide purple" onclick="openExplorer('C:\\Users\\User\\Music')">
+        <svg viewBox="0 0 24 24" fill="#4FC3F7"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
         音乐库
       </div>
-      <div class="tile wide orange" onclick="openExplorer('C:\\\\Users\\\\User\\\\Downloads')">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+      <div class="tile wide orange" onclick="openExplorer('C:\\Users\\User\\Downloads')">
+        <svg viewBox="0 0 24 24" fill="#FFA940"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
         下载
       </div>
       <div class="tile medium green" onclick="openPythonEditor()">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.4 6.2A5.6 5.6 0 0 1 12 5.6c2.2 0 4-.9 4-2.6h2.6c0 2.6-1.8 4.2-4.4 4.9-1.7.4-2.7.6-2.7 2.1v.6h3.5c1.5 0 2.6.6 3.1 1.8.6 1.5.5 3.6-1 4.8-1.8 1.5-4.9 1.5-6.9 0-1.6-1.2-2.4-3.1-2-5.2.4-2.2 1.7-3.3 3.6-3.7z"/></svg>
+        <svg viewBox="0 0 24 24" fill="#306998"><path d="M9.4 6.2A5.6 5.6 0 0 1 12 5.6c2.2 0 4-.9 4-2.6h2.6c0 2.6-1.8 4.2-4.4 4.9-1.7.4-2.7.6-2.7 2.1v.6h3.5c1.5 0 2.6.6 3.1 1.8.6 1.5.5 3.6-1 4.8-1.8 1.5-4.9 1.5-6.9 0-1.6-1.2-2.4-3.1-2-5.2.4-2.2 1.7-3.3 3.6-3.7z"/></svg>
         Python 编辑器
       </div>
       <div class="tile medium purple" onclick="openPythonRunner()">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+        <svg viewBox="0 0 24 24" fill="#2b8a3e"><path d="M8 5.14v14l11-7-11-7z"/></svg>
         Python 运行器
+      </div>
+      <div class="tile medium" onclick="openTerminal()">
+        <svg viewBox="0 0 24 24" fill="#00cc66"><path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm2 2l4 3-4 3V8z"/></svg>
+        命令提示符
       </div>
     </div>
   </div>
@@ -952,8 +1034,25 @@ function getParentAndName(path) {
 
 let loginAutoTimer = null;
 
-window.addEventListener('load', () => {
-  document.body.classList.add('no-cursor');
+function preloadImages() {
+  const urls = new Set();
+  document.querySelectorAll('img').forEach(img => { if (img.src) urls.add(img.src); });
+  document.querySelectorAll('#lock-overlay, #desktop').forEach(el => {
+    const bg = getComputedStyle(el).backgroundImage;
+    const m = /url\(["']?([^"')]+)["']?\)/g;
+    let mm;
+    while ((mm = m.exec(bg))) urls.add(mm[1]);
+  });
+  const pending = [...urls].map(u => new Promise(res => {
+    const im = new Image();
+    im.onload = () => res();
+    im.onerror = () => res();
+    im.src = u;
+  }));
+  return Promise.all(pending);
+}
+
+function startBootTimer() {
   setTimeout(() => {
     document.getElementById('boot-screen').classList.add('fade-out');
     setTimeout(() => {
@@ -961,6 +1060,12 @@ window.addEventListener('load', () => {
       showWelcomeScreen();
     }, 800);
   }, 5500);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.body.classList.add('no-cursor');
+  const safety = new Promise(res => setTimeout(res, 10000));
+  Promise.race([preloadImages(), safety]).then(startBootTimer);
 });
 
 function showWelcomeScreen() {
@@ -1077,13 +1182,14 @@ document.addEventListener('click', (e) => {
   if (startOpen && !startMenu.contains(e.target) && !e.target.closest('#start-btn')) {
     closeStartMenu();
   }
-  if (powerMenuEl && !powerMenuEl.contains(e.target) && !e.target.closest('.sidebar-btn')) {
+  if (powerMenuEl && !powerMenuEl.contains(e.target) && !e.target.closest('.start-power-bottom')) {
     removePowerMenu();
   }
 });
 
 let zIndexCounter = 100;
 const openWindows = [];
+const closingIds = new Set();
 
 function createWindow(options) {
   const { title, icon, width = 720, height = 480, contentHTML, appId, onClose } = options;
@@ -1275,15 +1381,17 @@ function createWindow(options) {
 
 function closeWindow(id) {
   const record = openWindows.find(w => w.id === id);
-  if (!record) return;
+  if (!record || closingIds.has(id)) return;
   const el = record.el;
+  closingIds.add(id);
   el.classList.remove('minimized');
   el.classList.add('closing');
+  renderTaskbar();
   setTimeout(() => {
-    el.remove();
     const idx = openWindows.findIndex(w => w.id === id);
     if (idx > -1) openWindows.splice(idx, 1);
-    renderTaskbar();
+    closingIds.delete(id);
+    el.remove();
     if (el._onClose) el._onClose();
   }, 150);
 }
@@ -1337,6 +1445,7 @@ function renderTaskbar() {
   const container = document.getElementById('taskbar-apps');
   container.innerHTML = '';
   openWindows.forEach(w => {
+    if (closingIds.has(w.id)) return;
     const btn = document.createElement('div');
     const isVisible = !w.minimized;
     btn.className = 'taskbar-app running' + (isVisible ? ' active' : '');
@@ -1366,6 +1475,9 @@ function getAppIcon(appId) {
   }
   if (appId.includes('py-runner')) {
     return `<svg viewBox="0 0 24 24" fill="#2b8a3e"><path d="M8 5.14v14l11-7-11-7z"/></svg>`;
+  }
+  if (appId.includes('terminal')) {
+    return `<svg viewBox="0 0 24 24" fill="#00cc66"><path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm2 2l4 3-4 3V8z"/></svg>`;
   }
   return `<svg viewBox="0 0 24 24" fill="#fff"><rect x="4" y="4" width="16" height="16"/></svg>`;
 }
@@ -1769,6 +1881,7 @@ function renderExplorerFiles(win, path) {
     return a[1].type === 'folder' ? -1 : 1;
   });
 
+  const fragment = document.createDocumentFragment();
   entries.forEach(([name, child]) => {
     const item = document.createElement('div');
     item.className = 'file-item';
@@ -1795,8 +1908,9 @@ function renderExplorerFiles(win, path) {
       }
     });
 
-    filesEl.appendChild(item);
+    fragment.appendChild(item);
   });
+  filesEl.appendChild(fragment);
 }
 
 function getFolderIcon() {
@@ -1907,6 +2021,7 @@ function renderDesktopItems() {
     return a[1].type === 'folder' ? -1 : 1;
   });
 
+  const fragment = document.createDocumentFragment();
   entries.forEach(([name, child]) => {
     const isFolder = child.type === 'folder';
     const div = document.createElement('div');
@@ -1947,8 +2062,9 @@ function renderDesktopItems() {
         openNotepad(name, child.content || '', child);
       }
     });
-    container.appendChild(div);
+    fragment.appendChild(div);
   });
+  container.appendChild(fragment);
 }
 
 const docToolbarHTML = `
@@ -2095,24 +2211,90 @@ function getPyBigIcon() {
   </svg>`;
 }
 
-let pyodideInstance = null;
-let pyodideLoading = null;
-function ensurePyodide() {
-  if (pyodideInstance) return Promise.resolve(pyodideInstance);
-  if (!pyodideLoading) {
-    pyodideLoading = (async () => {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js';
-        s.onload = resolve;
-        s.onerror = reject;
-        document.head.appendChild(s);
-      });
-      pyodideInstance = await loadPyodide();
-      return pyodideInstance;
-    })();
+let pyWorker = null;
+let pyWorkerReadyPromise = null;
+
+function getPyWorkerScript() {
+  return [
+    "importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js');",
+    "let pyodide = null;",
+    "onmessage = async (e) => {",
+    "  const m = e.data;",
+    "  try {",
+    "    if (m.type === 'init') {",
+    "      if (!pyodide) pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/' });",
+    "      pyodide.setStdout({ batched: (s) => postMessage({ type: 'stdout', text: s }) });",
+    "      pyodide.setStderr({ batched: (s) => postMessage({ type: 'stderr', text: s }) });",
+    "      postMessage({ type: 'ready' });",
+    "    } else if (m.type === 'run') {",
+    "      await pyodide.runPythonAsync(m.code);",
+    "      postMessage({ type: 'done', id: m.id });",
+    "    }",
+    "  } catch (err) {",
+    "    postMessage({ type: 'error', id: m.id, text: String(err && err.message || err) });",
+    "  }",
+    "};"
+  ].join("\n");
+}
+
+function ensurePyWorker() {
+  if (pyWorkerReadyPromise) return pyWorkerReadyPromise;
+  const blob = new Blob([getPyWorkerScript()], { type: 'text/javascript' });
+  pyWorker = new Worker(URL.createObjectURL(blob));
+  pyWorkerReadyPromise = new Promise((resolve, reject) => {
+    pyWorker.onmessage = (e) => {
+      if (e.data.type === 'ready') resolve();
+    };
+    pyWorker.onerror = reject;
+  });
+  pyWorker.postMessage({ type: 'init' });
+  return pyWorkerReadyPromise;
+}
+
+function runPythonInWorker(code, onStdout, onStderr) {
+  return new Promise((resolve, reject) => {
+    const id = Math.random().toString(36).slice(2);
+    const handler = (e) => {
+      const m = e.data;
+      if (m.type === 'stdout') onStdout(m.text);
+      else if (m.type === 'stderr') onStderr(m.text);
+      else if (m.id === id) {
+        pyWorker.removeEventListener('message', handler);
+        if (m.type === 'done') resolve();
+        else reject(new Error(m.text));
+      }
+    };
+    pyWorker.addEventListener('message', handler);
+    pyWorker.postMessage({ type: 'run', id, code });
+  });
+}
+
+const PY_STEP_INTERVAL = 50;
+
+function splitPythonChunks(source) {
+  const lines = source.split(/\r?\n/);
+  const chunks = [];
+  let cur = [];
+  for (const line of lines) {
+    if (/^\s*$/.test(line) || /^\s*#/.test(line)) continue;
+    if (/^\S/.test(line)) {
+      if (cur.length) chunks.push(cur.join('\n'));
+      cur = [line];
+    } else {
+      cur.push(line);
+    }
   }
-  return pyodideLoading;
+  if (cur.length) chunks.push(cur.join('\n'));
+  return chunks;
+}
+
+async function runPythonStepped(source, onStdout, onStderr) {
+  await ensurePyWorker();
+  const chunks = splitPythonChunks(source);
+  for (const chunk of chunks) {
+    await runPythonInWorker(chunk, onStdout, onStderr);
+    await new Promise((resolve) => setTimeout(resolve, PY_STEP_INTERVAL));
+  }
 }
 
 function openPythonEditor(title, content, vfsNode) {
@@ -2167,11 +2349,15 @@ function openPythonRunner(title, vfsNode) {
   });
 
   const consoleEl = win.querySelector('.py-console');
+  const MAX_CONSOLE_LINES = 500;
   function appendLine(text, cls) {
     const div = document.createElement('div');
     if (cls) div.className = cls;
     div.textContent = text;
     consoleEl.appendChild(div);
+    while (consoleEl.children.length > MAX_CONSOLE_LINES) {
+      consoleEl.removeChild(consoleEl.firstChild);
+    }
     consoleEl.scrollTop = consoleEl.scrollHeight;
   }
 
@@ -2180,10 +2366,11 @@ function openPythonRunner(title, vfsNode) {
     appendLine(fileName, 'sys');
     (async () => {
       try {
-        const py = await ensurePyodide();
-        py.setStdout({ batched: (s) => appendLine(s.replace(/\n$/, ''), '') });
-        py.setStderr({ batched: (s) => appendLine(s.replace(/\n$/, ''), 'err') });
-        await py.runPythonAsync(source);
+        await runPythonStepped(
+          source,
+          (s) => appendLine(s.replace(/\n$/, ''), ''),
+          (s) => appendLine(s.replace(/\n$/, ''), 'err')
+        );
         appendLine('运行结束', 'sys');
       } catch (err) {
         appendLine(String(err), 'err');
@@ -2214,10 +2401,11 @@ function openPythonRunner(title, vfsNode) {
     runBtn.disabled = true;
     appendLine('—— 开始运行 ——', 'sys');
     try {
-      const py = await ensurePyodide();
-      py.setStdout({ batched: (s) => appendLine(s.replace(/\n$/, ''), '') });
-      py.setStderr({ batched: (s) => appendLine(s.replace(/\n$/, ''), 'err') });
-      await py.runPythonAsync(codeArea.value);
+      await runPythonStepped(
+        codeArea.value,
+        (s) => appendLine(s.replace(/\n$/, ''), ''),
+        (s) => appendLine(s.replace(/\n$/, ''), 'err')
+      );
       appendLine('—— 运行结束 ——', 'sys');
     } catch (err) {
       appendLine(String(err), 'err');
@@ -2225,6 +2413,317 @@ function openPythonRunner(title, vfsNode) {
       runBtn.disabled = false;
     }
   };
+}
+
+function openTerminal() {
+  closeStartMenu();
+  const win = createWindow({
+    title: '命令提示符',
+    icon: `<svg viewBox="0 0 24 24" fill="#00cc66" width="14" height="14"><path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm2 2l4 3-4 3V8z"/></svg>`,
+    width: 600, height: 380,
+    contentHTML: `<div class="terminal-body">
+      <div class="terminal-output"></div>
+      <div class="terminal-input-line">
+        <span class="terminal-prompt">C:\\></span>
+        <span class="terminal-input-text" contenteditable="true"></span>
+      </div>
+    </div>`,
+    appId: 'terminal'
+  });
+
+  const term = {
+    currentPath: 'C:\\',
+    output: win.querySelector('.terminal-output'),
+    input: win.querySelector('.terminal-input-text'),
+    inputLine: win.querySelector('.terminal-input-line'),
+    prompt: win.querySelector('.terminal-prompt'),
+    body: win.querySelector('.terminal-body')
+  };
+  win._terminal = term;
+
+  function appendLine(text, isError=false) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    if (isError) div.className = 'terminal-err';
+    term.output.appendChild(div);
+    term.body.scrollTop = term.body.scrollHeight;
+  }
+
+  function showError(cmd, startIdx, endIdx, message) {
+    let msg = `我们无法执行你的代码,因为第${startIdx}个字符到第${endIdx}个字符中存在错误`;
+    if (message) msg += ':' + message;
+    appendLine(msg, true);
+  }
+
+  function parseQuotedArgs(cmd) {
+    const args = [];
+    let i = 0;
+    const len = cmd.length;
+    while (i < len && /\s/.test(cmd[i])) i++;
+    while (i < len && !/\s/.test(cmd[i])) i++;
+
+    while (i < len) {
+      while (i < len && /\s/.test(cmd[i])) i++;
+      if (i >= len) break;
+
+      if (cmd[i] === '"') {
+        const start = i;
+        i++;
+        let val = '';
+        while (i < len && cmd[i] !== '"') {
+          val += cmd[i];
+          i++;
+        }
+        if (i >= len) {
+          return { error: '双引号不匹配', errorStart: start, errorEnd: len - 1 };
+        }
+        const end = i;
+        i++;
+        args.push({ value: val, start, end, quoted: true });
+      } else {
+        const start = i;
+        let val = '';
+        while (i < len && !/\s/.test(cmd[i])) {
+          val += cmd[i];
+          i++;
+        }
+        const end = i - 1;
+        args.push({ value: val, start, end, quoted: false });
+      }
+    }
+    return { args };
+  }
+
+  function resolvePath(target) {
+    if (/^[a-zA-Z]:\\/.test(target)) return target.charAt(0).toUpperCase() + ':' + target.slice(2);
+    const baseParts = term.currentPath.split('\\').filter(Boolean);
+    const targetParts = target.split('\\').filter(Boolean);
+    for (const p of targetParts) {
+      if (p === '..') {
+        if (baseParts.length > 1) baseParts.pop();
+      } else if (p !== '.') {
+        baseParts.push(p);
+      }
+    }
+    return baseParts.join('\\') + (baseParts.length > 1 ? '' : '\\');
+  }
+
+  function executeCommand(cmd) {
+    const trimmed = cmd.trim();
+    if (!trimmed) return;
+    const firstSpace = trimmed.search(/\s/);
+    const command = (firstSpace === -1 ? trimmed : trimmed.slice(0, firstSpace)).toLowerCase();
+
+    switch (command) {
+      case 'cls':
+        term.output.innerHTML = '';
+        break;
+
+      case 'cd': {
+        const parsed = parseQuotedArgs(cmd);
+        if (parsed.error) {
+          showError(cmd, parsed.errorStart + 1, parsed.errorEnd + 1, parsed.error);
+          return;
+        }
+        if (parsed.args.length === 0) {
+          appendLine(term.currentPath);
+          return;
+        }
+        const arg = parsed.args[0];
+        if (!arg.quoted) {
+          showError(cmd, arg.start + 1, arg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        const target = arg.value;
+        const newPath = resolvePath(target);
+        const node = getNode(newPath);
+        if (!node || node.type !== 'folder') {
+          showError(cmd, arg.start + 1, arg.end + 1, '系统找不到指定路径');
+          return;
+        }
+        term.currentPath = newPath;
+        term.prompt.textContent = term.currentPath + '>';
+        break;
+      }
+
+      case 'dir': {
+        const dirNode = getNode(term.currentPath);
+        if (!dirNode) {
+          showError(cmd, 1, 3, '无法访问当前目录');
+          return;
+        }
+        const entries = Object.entries(dirNode.children);
+        if (entries.length === 0) {
+          appendLine(' 目录为空');
+        } else {
+          entries.sort((a, b) => {
+            if (a[1].type === b[1].type) return a[0].localeCompare(b[0]);
+            return a[1].type === 'folder' ? -1 : 1;
+          });
+          entries.forEach(([name, child]) => {
+            if (child.type === 'folder') {
+              appendLine(`  <DIR>    ${name}`);
+            } else {
+              appendLine(`         ${name}`);
+            }
+          });
+        }
+        break;
+      }
+
+      case 'ren':
+      case 'rename': {
+        const parsed = parseQuotedArgs(cmd);
+        if (parsed.error) {
+          showError(cmd, parsed.errorStart + 1, parsed.errorEnd + 1, parsed.error);
+          return;
+        }
+        if (parsed.args.length < 2) {
+          showError(cmd, 1, command.length, '命令语法不正确，缺少参数');
+          return;
+        }
+        const oldArg = parsed.args[0];
+        const newArg = parsed.args[1];
+        if (!oldArg.quoted) {
+          showError(cmd, oldArg.start + 1, oldArg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        if (!newArg.quoted) {
+          showError(cmd, newArg.start + 1, newArg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        const oldName = oldArg.value;
+        const newName = newArg.value;
+        const curNode = getNode(term.currentPath);
+        if (!curNode || !curNode.children[oldName]) {
+          showError(cmd, oldArg.start + 1, oldArg.end + 1, '系统找不到指定文件');
+          return;
+        }
+        if (curNode.children[newName]) {
+          showError(cmd, newArg.start + 1, newArg.end + 1, '已存在同名文件');
+          return;
+        }
+        curNode.children[newName] = curNode.children[oldName];
+        delete curNode.children[oldName];
+        saveVFS();
+        refreshOpenExplorers();
+        renderDesktopItems();
+        break;
+      }
+
+      case 'del':
+      case 'delete': {
+        const parsed = parseQuotedArgs(cmd);
+        if (parsed.error) {
+          showError(cmd, parsed.errorStart + 1, parsed.errorEnd + 1, parsed.error);
+          return;
+        }
+        if (parsed.args.length === 0) {
+          showError(cmd, 1, command.length, '命令语法不正确，缺少文件名');
+          return;
+        }
+        const arg = parsed.args[0];
+        if (!arg.quoted) {
+          showError(cmd, arg.start + 1, arg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        const delName = arg.value;
+        const delNode = getNode(term.currentPath);
+        if (!delNode || !delNode.children[delName]) {
+          showError(cmd, arg.start + 1, arg.end + 1, '系统找不到指定文件');
+          return;
+        }
+        if (delNode.children[delName].type === 'folder') {
+          showError(cmd, arg.start + 1, arg.end + 1, '无法删除目录，请使用 rd 命令');
+          return;
+        }
+        delete delNode.children[delName];
+        saveVFS();
+        refreshOpenExplorers();
+        renderDesktopItems();
+        break;
+      }
+
+      case 'start': {
+        const parsed = parseQuotedArgs(cmd);
+        if (parsed.error) {
+          showError(cmd, parsed.errorStart + 1, parsed.errorEnd + 1, parsed.error);
+          return;
+        }
+        if (parsed.args.length === 0) {
+          showError(cmd, 1, command.length, '命令语法不正确，缺少目标路径');
+          return;
+        }
+        const arg = parsed.args[0];
+        if (!arg.quoted) {
+          showError(cmd, arg.start + 1, arg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        const startTarget = arg.value;
+        const startPath = resolvePath(startTarget);
+        const startNode = getNode(startPath);
+        if (!startNode) {
+          showError(cmd, arg.start + 1, arg.end + 1, '系统找不到指定文件');
+          return;
+        }
+        if (startNode.type === 'folder') {
+          openExplorer(startPath);
+        } else if (/\.py$/i.test(startTarget)) {
+          openPythonRunner(startTarget.split('\\').pop(), startNode);
+        } else {
+          openNotepad(startTarget.split('\\').pop(), startNode.content || '', startNode);
+        }
+        break;
+      }
+
+      case 'edit': {
+        const parsed = parseQuotedArgs(cmd);
+        if (parsed.error) {
+          showError(cmd, parsed.errorStart + 1, parsed.errorEnd + 1, parsed.error);
+          return;
+        }
+        if (parsed.args.length === 0) {
+          showError(cmd, 1, command.length, '命令语法不正确，缺少文件名');
+          return;
+        }
+        const arg = parsed.args[0];
+        if (!arg.quoted) {
+          showError(cmd, arg.start + 1, arg.end + 1, '文件路径必须使用双引号括起来');
+          return;
+        }
+        const editName = arg.value;
+        const editNode = getNode(term.currentPath);
+        if (!editNode || !editNode.children[editName]) {
+          showError(cmd, arg.start + 1, arg.end + 1, '系统找不到指定文件');
+          return;
+        }
+        if (editNode.children[editName].type === 'folder') {
+          showError(cmd, arg.start + 1, arg.end + 1, '无法编辑目录');
+          return;
+        }
+        openNotepad(editName, editNode.children[editName].content || '', editNode.children[editName]);
+        break;
+      }
+
+      default:
+        showError(cmd, 1, command.length, '不是内部或外部命令');
+        break;
+    }
+  }
+
+  term.input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const cmd = term.input.textContent;
+      appendLine(term.currentPath + '> ' + cmd);
+      executeCommand(cmd);
+      term.input.textContent = '';
+      term.body.scrollTop = term.body.scrollHeight;
+    }
+  });
+
+  term.body.addEventListener('click', () => term.input.focus());
+  setTimeout(() => term.input.focus(), 100);
 }
 
 function openToast(msg) {}
@@ -2254,8 +2753,9 @@ document.addEventListener('dragstart', (e) => {
   const glowRange = 82;
 
   function updateEdgeGlow(e) {
-    const mx = e.clientX;
-    const my = e.clientY;
+    const p = e.touches && e.touches[0] ? e.touches[0] : e;
+    const mx = p.clientX;
+    const my = p.clientY;
     tiles.forEach(tile => {
       const rect = tile.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
@@ -2279,58 +2779,99 @@ document.addEventListener('dragstart', (e) => {
   }
 
   window.addEventListener('mousemove', updateEdgeGlow);
+  window.addEventListener('touchstart', updateEdgeGlow, { passive: true });
+  window.addEventListener('touchmove', updateEdgeGlow, { passive: true });
+
+  const smooth = new WeakMap();
+  let rafId = null;
+
+  function tick() {
+    let pending = false;
+    tiles.forEach(tile => {
+      const s = smooth.get(tile);
+      if (!s) return;
+      const k = 0.28;
+      s.cx += (s.nx - s.cx) * k;
+      s.cy += (s.ny - s.cy) * k;
+      s.cs += (s.ns - s.cs) * k;
+      const dx = Math.abs(s.nx - s.cx);
+      const dy = Math.abs(s.ny - s.cy);
+      const ds = Math.abs(s.ns - s.cs);
+      if (dx > 0.01 || dy > 0.01 || ds > 0.005) {
+        pending = true;
+      } else {
+        s.cx = s.nx; s.cy = s.ny; s.cs = s.ns;
+        s.px = s.nx; s.py = s.ny; s.ps = s.ns;
+      }
+      tile.style.transform = `perspective(700px) rotateX(${s.cy}deg) rotateY(${s.cx}deg) scale(${s.cs})`;
+    });
+    rafId = pending ? requestAnimationFrame(tick) : null;
+  }
+
+  function schedule() {
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
 
   tiles.forEach(tile => {
     tile.dataset.pressed = 'false';
+    const s = { px: 0, py: 0, ps: 1, nx: 0, ny: 0, ns: 1, cx: 0, cy: 0, cs: 1 };
+    smooth.set(tile, s);
+
+    function setTarget(x, y, pressed) {
+      const rect = tile.getBoundingClientRect();
+      const lx = x - rect.left;
+      const ly = y - rect.top;
+      tile.style.setProperty('--mouse-x', lx + 'px');
+      tile.style.setProperty('--mouse-y', ly + 'px');
+      if (pressed) {
+        const relX = (lx / rect.width) - 0.5;
+        const relY = (ly / rect.height) - 0.5;
+        s.nx = relX * maxTilt * 2;
+        s.ny = -relY * maxTilt * 2;
+        s.ns = 0.97;
+      } else {
+        s.nx = 0; s.ny = 0; s.ns = 1;
+      }
+      schedule();
+    }
+
+    function clearTile() {
+      tile.dataset.pressed = 'false';
+      tile.classList.remove('touch-active');
+      tile.style.setProperty('--mouse-x', '-999px');
+      tile.style.setProperty('--mouse-y', '-999px');
+      setTarget(0, 0, false);
+    }
 
     tile.addEventListener('mousemove', (e) => {
-      const rect = tile.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      tile.style.setProperty('--mouse-x', x + 'px');
-      tile.style.setProperty('--mouse-y', y + 'px');
-      if (tile.dataset.pressed === 'true' || e.buttons === 1) {
-        const relX = (x / rect.width) - 0.5;
-        const relY = (y / rect.height) - 0.5;
-        const rotateY = relX * maxTilt * 2;
-        const rotateX = -relY * maxTilt * 2;
-        tile.style.transform = `perspective(700px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(0.97)`;
-      }
+      setTarget(e.clientX, e.clientY, tile.dataset.pressed === 'true' || e.buttons === 1);
     });
-
     tile.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       tile.dataset.pressed = 'true';
-      const rect = tile.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      const relX = (x / rect.width) - 0.5;
-      const relY = (y / rect.height) - 0.5;
-      const rotateY = relX * maxTilt * 2;
-      const rotateX = -relY * maxTilt * 2;
-      tile.style.transform = `perspective(700px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(0.97)`;
+      setTarget(e.clientX, e.clientY, true);
     });
+    tile.addEventListener('mouseup', clearTile);
+    tile.addEventListener('mouseleave', clearTile);
 
-    tile.addEventListener('mouseup', () => {
-      tile.dataset.pressed = 'false';
-      tile.style.transform = '';
-    });
+    tile.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      tile.dataset.pressed = 'true';
+      tile.classList.add('touch-active');
+      setTarget(t.clientX, t.clientY, true);
+    }, { passive: true });
+    tile.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      setTarget(t.clientX, t.clientY, true);
+    }, { passive: true });
 
-    tile.addEventListener('mouseleave', () => {
-      tile.dataset.pressed = 'false';
-      tile.style.transform = '';
-      tile.style.setProperty('--mouse-x', '-999px');
-      tile.style.setProperty('--mouse-y', '-999px');
-    });
+    tile.addEventListener('touchend', clearTile);
+    tile.addEventListener('touchcancel', clearTile);
   });
 
   document.addEventListener('mouseup', () => {
     tiles.forEach(tile => {
-      if (tile.dataset.pressed === 'true') {
-        tile.dataset.pressed = 'false';
-        tile.style.transform = '';
-      }
+      if (tile.dataset.pressed === 'true') clearTile();
     });
   });
 })();
@@ -2358,7 +2899,7 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
   }
   function guard(target) {
     if (!(target instanceof Element)) return null;
-    return target.closest('.window textarea, .window input, #start-menu, .window .save-bar, .window-titlebar');
+    return target.closest('.window textarea, .window input, #start-menu, .window .save-bar, .window-titlebar, .terminal-body');
   }
   function pressStart(x, y, target) {
     startX = x; startY = y; startTarget = target;
