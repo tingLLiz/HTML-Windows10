@@ -6,7 +6,7 @@
 <title>High-quality imitation of Windows 10</title>
 <link rel="icon" href="https://ts2.tc.mm.bing.net/th/id/OIP-C._F_WH9ljzMJrPcCiCq0o1AAAAA?r=0&rs=1&pid=ImgDetMain&o=7&rm=3">
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   body {
     font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     overflow: hidden;
@@ -435,6 +435,7 @@
     cursor: default;
     flex-shrink: 0;
     border-bottom: 1px solid #e0e0e0;
+    touch-action: none;
   }
   .window-titlebar .title {
     flex: 1; font-size: 12px; color: #333;
@@ -589,9 +590,12 @@
   * { cursor: default !important; }
   .notepad-body,
   input,
+  textarea,
   [contenteditable="true"] {
     cursor: text !important;
     user-select: text;
+    -webkit-user-select: text;
+    -webkit-touch-callout: default;
   }
   body.no-cursor,
   body.no-cursor * {
@@ -1109,19 +1113,19 @@ function createWindow(options) {
 
   const titlebar = win.querySelector('.window-titlebar');
   let dragging = false, startX, startY, startLeft, startTop;
-  titlebar.addEventListener('mousedown', (e) => {
-    if (e.target.closest('.win-ctrl')) return;
+
+  function beginDrag(x, y) {
     if (win.dataset.maximized === 'true') {
       const prevWidth = parseFloat(win.dataset.prevWidth) || win.offsetWidth;
       const prevHeight = parseFloat(win.dataset.prevHeight) || win.offsetHeight;
-      const ratioX = win.offsetWidth > 0 ? e.clientX / window.innerWidth : 0.5;
+      const ratioX = win.offsetWidth > 0 ? x / window.innerWidth : 0.5;
       win.dataset.maximized = 'false';
       const maxBtn = win.querySelector('.btn-max');
       if (maxBtn) maxBtn.textContent = '☐';
       win.style.width = prevWidth + 'px';
       win.style.height = prevHeight + 'px';
-      let restoredLeft = e.clientX - prevWidth * ratioX;
-      let restoredTop = e.clientY - 16;
+      let restoredLeft = x - prevWidth * ratioX;
+      let restoredTop = y - 16;
       restoredLeft = Math.min(Math.max(0, restoredLeft), Math.max(0, window.innerWidth - prevWidth));
       restoredTop = Math.min(Math.max(0, restoredTop), Math.max(0, window.innerHeight - 48 - prevHeight));
       startLeft = restoredLeft;
@@ -1131,14 +1135,27 @@ function createWindow(options) {
       startTop = win.offsetTop;
     }
     dragging = true;
-    startX = e.clientX; startY = e.clientY;
+    startX = x; startY = y;
     win.style.zIndex = ++zIndexCounter;
     win.style.transition = 'none';
     win.style.left = startLeft + 'px';
     win.style.top = startTop + 'px';
     document.addEventListener('mousemove', onDrag);
     document.addEventListener('mouseup', stopDrag);
+    document.addEventListener('touchmove', onDragTouch, { passive: false });
+    document.addEventListener('touchend', stopDrag);
+  }
+
+  titlebar.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.win-ctrl')) return;
+    beginDrag(e.clientX, e.clientY);
   });
+
+  titlebar.addEventListener('touchstart', (e) => {
+    if (e.target.closest('.win-ctrl')) return;
+    const t = e.touches[0];
+    beginDrag(t.clientX, t.clientY);
+  }, { passive: true });
 
   titlebar.addEventListener('dblclick', (e) => {
     if (e.target.closest('.win-ctrl')) return;
@@ -1150,11 +1167,20 @@ function createWindow(options) {
     win.style.left = Math.max(0, startLeft + e.clientX - startX) + 'px';
     win.style.top = Math.max(0, startTop + e.clientY - startY) + 'px';
   }
+  function onDragTouch(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    win.style.left = Math.max(0, startLeft + t.clientX - startX) + 'px';
+    win.style.top = Math.max(0, startTop + t.clientY - startY) + 'px';
+  }
   function stopDrag() {
     dragging = false;
     win.style.transition = '';
     document.removeEventListener('mousemove', onDrag);
     document.removeEventListener('mouseup', stopDrag);
+    document.removeEventListener('touchmove', onDragTouch);
+    document.removeEventListener('touchend', stopDrag);
   }
 
   const dirs = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
@@ -2321,7 +2347,7 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
 
   document.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
-    if (e.target.closest('.window textarea, .window input, #start-menu, .window .save-bar')) return;
+    if (e.target.closest('.window textarea, .window input, #start-menu, .window .save-bar, .window-titlebar')) return;
     startTarget = e.target;
     lpTimer = setTimeout(() => {
       ringShown = true;
@@ -2367,4 +2393,3 @@ bindCustomDblClick(document.getElementById('desktop-icon-pc'), () => {
 </script>
 </body>
 </html>
-<!-- （注：内容由AI生成） -->
