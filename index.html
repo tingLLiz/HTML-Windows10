@@ -279,6 +279,8 @@
     font-weight: 500;
   }
   .app-item {
+    position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -286,9 +288,33 @@
     color: #fff;
     font-size: 13px;
     cursor: default;
+    will-change: transform;
+    transform-origin: center center;
+    transition: transform 0.15s ease;
   }
   .app-item:hover { background: rgba(255,255,255,0.1); }
   .app-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .app-item::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      100px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      rgba(255, 255, 255, 0.20),
+      rgba(0, 220, 255, 0.12) 45%,
+      transparent 82%
+    );
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .app-item.light-on::after,
+  .app-item.touch-active::after { opacity: 1; }
+  .app-item > * {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
 
   .start-power-bottom {
     position: absolute;
@@ -355,7 +381,10 @@
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
     border: 1px solid #333333;
+    transform-origin: center center;
+    transition: transform 0.15s ease;
   }
+  .tile:hover { z-index: 5; }
   .tile svg { width: 18px; height: 18px; margin-bottom: 2px; }
   .tile.medium svg, .tile.wide svg { width: 22px; height: 22px; }
 
@@ -807,18 +836,23 @@
     z-index: 99999;
   }
   .inline-rename-input {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100000;
+    visibility: hidden;
     display: block;
-    width: 100%;
     box-sizing: border-box;
-    text-align: center;
-    border: 1px solid #0078D7;
+    text-align: left;
+    border: 1px solid #000;
     outline: none;
     background: #fff;
     color: #000;
-    padding: 1px 2px;
+    padding: 0 3px;
     margin: 0;
-    line-height: 1.3;
+    line-height: 1.25;
     font-family: inherit;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   }
 </style>
 </head>
@@ -1137,6 +1171,7 @@ function enterDesktop() {
   setInterval(updateClock, 1000);
   setInterval(() => {
     if (isMarqueeActive || isRenaming) return;
+    if (document.querySelector('.context-menu')) return;
     renderDesktopItems();
     refreshOpenExplorers();
   }, 2000);
@@ -1652,54 +1687,194 @@ function attachLongPressContextMenu(container) {
 
 /* ===== 原地重命名 ===== */
 let isRenaming = false;
+let activeRename = null;
 
-function startInlineRename(el, oldName, onCommit) {
-  if (!el || isRenaming) return;
-  const textEl = el.querySelector('.name') || el.querySelector('span');
-  if (!textEl || textEl.dataset.renaming === '1') return;
+function startInlineRename(el, oldName, onCommit, scope) {
+  if (activeRename) activeRename.close(false);
+
+  let host = el && el.isConnected ? el : null;
+  if (!host) {
+    const root = scope || document;
+    const nodes = root.querySelectorAll('[data-name]');
+    for (const node of nodes) {
+      if (node.dataset.name === oldName) { host = node; break; }
+    }
+  }
+  if (!host) return;
+
+  const textEl = host.querySelector('.name') || host.querySelector('span');
+  if (!textEl) return;
 
   isRenaming = true;
-  textEl.dataset.renaming = '1';
 
+  const cs = getComputedStyle(textEl);
   const input = document.createElement('input');
   input.type = 'text';
   input.className = 'inline-rename-input';
   input.value = oldName;
-
-  const cs = getComputedStyle(textEl);
   input.style.fontSize = cs.fontSize;
   input.style.fontFamily = cs.fontFamily;
 
-  textEl.style.display = 'none';
-  textEl.parentNode.insertBefore(input, textEl);
+  let boxW = 0;
+  let boxH = 0;
+  let finished = false;
+  let focused = false;
 
-  input.focus();
-  const dot = oldName.lastIndexOf('.');
-  if (dot > 0) input.setSelectionRange(0, dot);
-  else input.select();
+  function apply() {
+    if (!textEl.isConnected) return false;
+    const r = textEl.getBoundingClientRect();
+    if (!r.width && !r.height) return false;
+    if (!boxW) {
+      boxW = Math.min(Math.max(Math.round(r.width) + 28, 104), 240);
+      boxH = Math.max(Math.round(r.height) + 4, 20);
+    }
+    let left = r.left + r.width / 2 - boxW / 2;
+    let top = r.top + r.height / 2 - boxH / 2;
+    left = Math.max(4, Math.min(left, window.innerWidth - boxW - 4));
+    top = Math.max(4, Math.min(top, window.innerHeight - boxH - 4));
+    input.style.width = boxW + 'px';
+    input.style.height = boxH + 'px';
+    input.style.left = Math.round(left) + 'px';
+    input.style.top = Math.round(top) + 'px';
+    input.style.visibility = 'visible';
+    return true;
+  }
 
-  let done = false;
-  function finish(commit) {
-    if (done) return;
-    done = true;
+  function focusInput() {
+    if (focused || finished) return;
+    focused = true;
+    input.focus();
+    const dot = oldName.lastIndexOf('.');
+    if (dot > 0) input.setSelectionRange(0, dot);
+    else input.select();
+  }
+
+  function settle(tries) {
+    if (finished) return;
+    if (apply()) { focusInput(); return; }
+    if (tries < 20) { requestAnimationFrame(() => settle(tries + 1)); return; }
+    boxW = 104;
+    boxH = 20;
+    input.style.width = boxW + 'px';
+    input.style.height = boxH + 'px';
+    input.style.left = Math.round(window.innerWidth / 2 - boxW / 2) + 'px';
+    input.style.top = Math.round(window.innerHeight / 2 - boxH / 2) + 'px';
+    input.style.visibility = 'visible';
+    focusInput();
+  }
+
+  function onDocDown(e) {
+    if (e.target === input || input.contains(e.target)) return;
+    close(true);
+  }
+
+  function onBlur() {
+    if (focused) close(true);
+  }
+
+  function close(commit) {
+    if (finished) return;
+    finished = true;
     const val = input.value.trim();
+    input.removeEventListener('blur', onBlur);
+    document.removeEventListener('mousedown', onDocDown, true);
+    document.removeEventListener('touchstart', onDocDown, true);
+    window.removeEventListener('scroll', apply, true);
+    window.removeEventListener('resize', apply);
+    if (window.visualViewport) {
+      window.visualViewport.removeEventListener('scroll', apply);
+      window.visualViewport.removeEventListener('resize', apply);
+    }
     input.remove();
-    textEl.style.display = '';
-    delete textEl.dataset.renaming;
+    textEl.style.visibility = '';
     isRenaming = false;
+    activeRename = null;
     if (commit && val && val !== oldName) onCommit(val);
   }
 
+  activeRename = { close };
+
+  document.body.appendChild(input);
+  textEl.style.visibility = 'hidden';
+
+  input.addEventListener('focus', () => { focused = true; });
+  input.addEventListener('blur', onBlur);
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    if (e.key === 'Enter') { e.preventDefault(); close(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(false); }
   });
-  input.addEventListener('blur', () => finish(true));
   input.addEventListener('mousedown', (e) => e.stopPropagation());
   input.addEventListener('click', (e) => e.stopPropagation());
   input.addEventListener('dblclick', (e) => e.stopPropagation());
   input.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+
+  window.addEventListener('scroll', apply, true);
+  window.addEventListener('resize', apply);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('scroll', apply);
+    window.visualViewport.addEventListener('resize', apply);
+  }
+  document.addEventListener('mousedown', onDocDown, true);
+  document.addEventListener('touchstart', onDocDown, true);
+
+  settle(0);
+}
+
+function bindLiveGlow(el) {
+  if (!el || el.dataset.glowBound === '1') return;
+  el.dataset.glowBound = '1';
+  const isTile = el.classList.contains('tile');
+
+  function track(cx, cy) {
+    const r = el.getBoundingClientRect();
+    const x = cx - r.left;
+    const y = cy - r.top;
+    el.style.setProperty('--mouse-x', x + 'px');
+    el.style.setProperty('--mouse-y', y + 'px');
+    el.style.setProperty('--gx', x + 'px');
+    el.style.setProperty('--gy', y + 'px');
+    const strength = isTile ? 3.0 : 4.6;
+    const ry = ((x - r.width / 2) / (r.width / 2)) * strength;
+    const rx = -((y - r.height / 2) / (r.height / 2)) * strength;
+    el.style.transform = 'perspective(800px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
+  }
+
+  function reset() {
+    el.classList.remove('light-on', 'touch-active');
+    el.style.setProperty('--edge-glow', '0');
+    el.style.transform = '';
+  }
+
+  el.addEventListener('mouseenter', () => {
+    el.classList.add('light-on');
+    if (isTile) el.style.setProperty('--edge-glow', '1');
+  });
+  el.addEventListener('mousemove', (e) => track(e.clientX, e.clientY));
+  el.addEventListener('mouseleave', reset);
+  el.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    if (!t) return;
+    el.classList.add('light-on', 'touch-active');
+    track(t.clientX, t.clientY);
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (!t) return;
+    track(t.clientX, t.clientY);
+  }, { passive: true });
+  el.addEventListener('touchend', reset);
+  el.addEventListener('touchcancel', reset);
+}
+
+function initLiveGlow() {
+  document.querySelectorAll('.start-tiles .tile, .start-app-list .app-item').forEach(bindLiveGlow);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initLiveGlow);
+} else {
+  initLiveGlow();
 }
 
 /* 旧版重命名对话框保留（已不使用） */
@@ -2192,7 +2367,7 @@ function showFileContextMenu(x, y, win, path, name, type, el) {
   items.push({ label: '重命名', action: () => {
     startInlineRename(el, name, (newName) => {
       if (newName !== name) renameNode(win, path, name, newName);
-    });
+    }, win.querySelector('.explorer-files'));
   }});
   items.push({ label: '删除', action: () => { deleteNode(win, path, name); } });
 
@@ -2688,7 +2863,7 @@ function renderDesktopItems() {
       items.push({ label: '重命名', action: () => {
         startInlineRename(div, name, (newName) => {
           if (newName !== name) renameDesktopItem(name, newName);
-        });
+        }, document.querySelector('.desktop-icons'));
       }});
       items.push({ label: '删除', action: () => deleteDesktopItem(name) });
       createContextMenu(e.clientX, e.clientY, items);
