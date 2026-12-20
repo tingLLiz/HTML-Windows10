@@ -3119,13 +3119,15 @@ function rewritePythonInputs(src) {
     }
     if (src.startsWith('input', i)) {
       const prev = i > 0 ? src[i - 1] : '';
-      const next = src[i + 5];
-      const after = src[i + 6];
       const prevIdent = /[A-Za-z0-9_]/.test(prev);
-      if (!prevIdent && prev !== '.' && next === '(') {
-        out += '(yield ';
-        i += 6;
-        continue;
+      if (!prevIdent && prev !== '.') {
+        let j = i + 5;
+        while (j < n && (src[j] === ' ' || src[j] === '\t')) j++;
+        if (src[j] === '(') {
+          out += '(yield' + (j > i + 5 ? src.slice(i + 5, j) : ' ');
+          i = j + 1;
+          continue;
+        }
       }
     }
     out += c;
