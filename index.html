@@ -748,6 +748,16 @@
   }
   .py-console .err { color: #f48771; }
   .py-console .sys { color: #569cd6; }
+  .py-input-line { display: flex; align-items: baseline; }
+  .py-input-prompt { white-space: pre-wrap; }
+  .py-input-field {
+    flex: 1; min-width: 24px;
+    outline: none; white-space: pre-wrap;
+    caret-color: #ffffff;
+    user-select: text; -webkit-user-select: text;
+    border-bottom: 1px solid transparent;
+  }
+  .py-input-line:not(.done) .py-input-field { border-bottom-color: #6ea8d8; }
   .py-file-mode { background: #000; }
   .py-file-mode .py-console {
     background: #000; color: #eee;
@@ -3030,8 +3040,6 @@ function getPyBigIcon() {
 }
 
 /* ===== Python（主线程 Pyodide + input() 支持） ===== */
-const PY_STEP_INTERVAL = 50;
-
 let pyodideInstance = null;
 let pyodideLoading = null;
 let pyStdoutHandler = () => {};
@@ -3062,43 +3070,105 @@ function ensurePyodide() {
     const py = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/' });
     py.setStdout({ batched: (s) => pyStdoutHandler(s) });
     py.setStderr({ batched: (s) => pyStderrHandler(s) });
-    py.setStdin({
-      stdin: () => {
-        const v = window.prompt('Python 输入:');
-        return v === null ? '' : v;
-      }
-    });
     pyodideInstance = py;
     return py;
   })();
   return pyodideLoading;
 }
 
-function splitPythonChunks(source) {
-  const lines = source.split(/\r?\n/);
-  const chunks = [];
-  let cur = [];
-  for (const line of lines) {
-    if (/^\s*$/.test(line) || /^\s*#/.test(line)) continue;
-    if (/^\S/.test(line)) {
-      if (cur.length) chunks.push(cur.join('\n'));
-      cur = [line];
-    } else {
-      cur.push(line);
+function rewritePythonInputs(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let quote = null;
+  while (i < n) {
+    const c = src[i];
+    if (quote) {
+      out += c;
+      if (c === '\\' && i + 1 < n) {
+        out += src[i + 1];
+        i += 2;
+        continue;
+      }
+      if (c === quote) quote = null;
+      i++;
+      continue;
     }
+    if (c === '#') {
+      while (i < n && src[i] !== '\n') { out += src[i]; i++; }
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      const triple = src.slice(i, i + 3);
+      if (triple === '"""' || triple === "'''") {
+        let j = i + 3;
+        out += triple;
+        while (j < n && src.slice(j, j + 3) !== triple) {
+          if (src[j] === '\\') { out += src.slice(j, j + 2); j += 2; continue; }
+          out += src[j];
+          j++;
+        }
+        if (j < n) { out += triple; j += 3; }
+        i = j;
+        continue;
+      }
+      quote = c;
+      out += c;
+      i++;
+      continue;
+    }
+    if (src.startsWith('input', i)) {
+      const prev = i > 0 ? src[i - 1] : '';
+      const next = src[i + 5];
+      const after = src[i + 6];
+      const prevIdent = /[A-Za-z0-9_]/.test(prev);
+      if (!prevIdent && prev !== '.' && next === '(') {
+        out += '(yield ';
+        i += 6;
+        continue;
+      }
+    }
+    out += c;
+    i++;
   }
-  if (cur.length) chunks.push(cur.join('\n'));
-  return chunks;
+  return out;
 }
 
-async function runPythonStepped(source, onStdout, onStderr) {
+function buildPythonJob(src) {
+  const body = rewritePythonInputs(src)
+    .split(/\r?\n/)
+    .map((line) => (line.trim() ? '    ' + line : line))
+    .join('\n');
+  return 'def __sim_main__():\n' + (body.trim() ? body : '    pass') +
+    '\n    if False:\n        yield None\n__sim_main__()';
+}
+
+function isStopIteration(err) {
+  if (!err) return false;
+  if (err.type === 'StopIteration') return true;
+  return /StopIteration/.test(String(err.message || err));
+}
+
+async function runPythonStepped(source, onStdout, onStderr, askInput) {
   await ensurePyodide();
   pyStdoutHandler = onStdout;
   pyStderrHandler = onStderr;
-  const chunks = splitPythonChunks(source);
-  for (const chunk of chunks) {
-    await pyodideInstance.runPythonAsync(chunk);
-    await new Promise(r => setTimeout(r, PY_STEP_INTERVAL));
+  const job = pyodideInstance.runPython(buildPythonJob(source));
+  let payload = null;
+  try {
+    while (true) {
+      let promptText;
+      try {
+        promptText = job.send(payload);
+      } catch (err) {
+        if (isStopIteration(err)) break;
+        throw err;
+      }
+      const asked = promptText === null || promptText === undefined ? '' : String(promptText);
+      payload = askInput ? await askInput(asked) : '';
+    }
+  } finally {
+    if (job && typeof job.destroy === 'function') job.destroy();
   }
 }
 
@@ -3166,15 +3236,61 @@ function openPythonRunner(title, vfsNode) {
     consoleEl.scrollTop = consoleEl.scrollHeight;
   }
 
+  function askConsoleInput(promptText) {
+    return new Promise((resolve) => {
+      const line = document.createElement('div');
+      line.className = 'py-input-line';
+      if (promptText) {
+        const label = document.createElement('span');
+        label.className = 'py-input-prompt';
+        label.textContent = promptText;
+        line.appendChild(label);
+      }
+      const field = document.createElement('span');
+      field.className = 'py-input-field';
+      field.contentEditable = 'true';
+      field.spellcheck = false;
+      line.appendChild(field);
+      consoleEl.appendChild(line);
+      while (consoleEl.children.length > MAX_CONSOLE_LINES) {
+        consoleEl.removeChild(consoleEl.firstChild);
+      }
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+      field.focus();
+
+      let done = false;
+      function finish(value) {
+        if (done) return;
+        done = true;
+        const text = String(value == null ? '' : value).replace(/\s+$/, '');
+        field.textContent = text;
+        field.contentEditable = 'false';
+        line.classList.add('done');
+        consoleEl.scrollTop = consoleEl.scrollHeight;
+        resolve(text);
+      }
+
+      field.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); finish(field.textContent); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(''); }
+      });
+      field.addEventListener('mousedown', (e) => e.stopPropagation());
+      field.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    });
+  }
+
   if (fileMode) {
     const source = vfsNode.content || '';
     appendLine(fileName, 'sys');
     (async () => {
       try {
+        if (!pyodideInstance) appendLine('正在加载 Python 运行时…', 'sys');
         await runPythonStepped(
           source,
           (s) => appendLine(s.replace(/\n$/, ''), ''),
-          (s) => appendLine(s.replace(/\n$/, ''), 'err')
+          (s) => appendLine(s.replace(/\n$/, ''), 'err'),
+          askConsoleInput
         );
         appendLine('运行结束', 'sys');
       } catch (err) {
@@ -3205,11 +3321,13 @@ function openPythonRunner(title, vfsNode) {
   runBtn.onclick = async () => {
     runBtn.disabled = true;
     appendLine('—— 开始运行 ——', 'sys');
+    if (!pyodideInstance) appendLine('正在加载 Python 运行时…', 'sys');
     try {
       await runPythonStepped(
         codeArea.value,
         (s) => appendLine(s.replace(/\n$/, ''), ''),
-        (s) => appendLine(s.replace(/\n$/, ''), 'err')
+        (s) => appendLine(s.replace(/\n$/, ''), 'err'),
+        askConsoleInput
       );
       appendLine('—— 运行结束 ——', 'sys');
     } catch (err) {
