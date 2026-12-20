@@ -165,6 +165,7 @@
     display: flex; flex-direction: column; align-items: center;
     cursor: default;
     transition: background 0.15s;
+    touch-action: none;
   }
   .desktop-icon:hover { background: rgba(255,255,255,0.15); }
   .desktop-icon.selected {
@@ -563,6 +564,7 @@
     gap: 4px;
     overflow-y: auto;
     position: relative;
+    touch-action: none;
   }
   .file-item {
     width: 96px; padding: 8px 4px;
@@ -1586,6 +1588,66 @@ function onGlobalClickForMenu(e) {
   }
 }
 
+/* ===== 触屏工具函数 ===== */
+function getTouchPoint(e) {
+  if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  if (e.changedTouches && e.changedTouches[0]) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+  return null;
+}
+
+function attachLongPressContextMenu(container) {
+  let timer = null;
+  let sx = 0, sy = 0, target = null, moved = false, triggered = false;
+
+  function clearTimer() {
+    if (timer) { clearTimeout(timer); timer = null; }
+  }
+
+  container.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    sx = t.clientX;
+    sy = t.clientY;
+    target = e.target;
+    moved = false;
+    triggered = false;
+    clearTimer();
+    timer = setTimeout(() => {
+      if (moved || !target) return;
+      triggered = true;
+      const evt = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: sx,
+        clientY: sy
+      });
+      target.dispatchEvent(evt);
+    }, 500);
+  }, { passive: true });
+
+  container.addEventListener('touchmove', (e) => {
+    if (!timer) return;
+    const t = e.touches[0];
+    if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) {
+      moved = true;
+      clearTimer();
+    }
+  }, { passive: true });
+
+  container.addEventListener('touchend', (e) => {
+    clearTimer();
+    if (triggered) {
+      e.preventDefault();
+      triggered = false;
+    }
+  }, { passive: false });
+
+  container.addEventListener('touchcancel', () => {
+    clearTimer();
+    triggered = false;
+  }, { passive: true });
+}
+
 /* ===== 原地重命名 ===== */
 let isRenaming = false;
 
@@ -1635,6 +1697,7 @@ function startInlineRename(el, oldName, onCommit) {
   input.addEventListener('mousedown', (e) => e.stopPropagation());
   input.addEventListener('click', (e) => e.stopPropagation());
   input.addEventListener('dblclick', (e) => e.stopPropagation());
+  input.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
 }
 
 /* 旧版重命名对话框保留（已不使用） */
@@ -1870,20 +1933,19 @@ function bindDesktopInteractions() {
   desktopInteractionsBound = true;
   const desktopEl = document.getElementById('desktop');
 
-  desktopEl.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
-    if (e.target.closest('.window')) return;
-    if (e.target.closest('#taskbar')) return;
-    if (e.target.closest('#start-menu')) return;
-    if (e.target.closest('.desktop-icon')) return;
-    if (e.target.closest('.context-menu')) return;
-    if (e.target.closest('.inline-rename-input')) return;
+  function startDesktopMarquee(clientX, clientY, target) {
+    if (target.closest('.window')) return;
+    if (target.closest('#taskbar')) return;
+    if (target.closest('#start-menu')) return;
+    if (target.closest('.desktop-icon')) return;
+    if (target.closest('.context-menu')) return;
+    if (target.closest('.inline-rename-input')) return;
 
     desktopSelected.clear();
     document.querySelectorAll('.desktop-icons .desktop-icon').forEach(el => el.classList.remove('selected'));
 
     beginMarquee(
-      e.clientX, e.clientY,
+      clientX, clientY,
       () => Array.from(document.querySelectorAll('.desktop-icons .desktop-icon')),
       (hits) => {
         document.querySelectorAll('.desktop-icons .desktop-icon').forEach(el => el.classList.remove('selected'));
@@ -1896,7 +1958,19 @@ function bindDesktopInteractions() {
         });
       }
     );
+  }
+
+  desktopEl.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    startDesktopMarquee(e.clientX, e.clientY, e.target);
   });
+
+  desktopEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    const p = getTouchPoint(e);
+    if (!p) return;
+    startDesktopMarquee(p.x, p.y, e.target);
+  }, { passive: true });
 
   desktopEl.addEventListener('contextmenu', (e) => {
     if (e.target.closest('.window')) return;
@@ -1925,6 +1999,8 @@ function bindDesktopInteractions() {
 
     createContextMenu(e.clientX, e.clientY, items);
   });
+
+  attachLongPressContextMenu(desktopEl);
 }
 
 /* ===== 文件资源管理器 ===== */
@@ -1993,16 +2069,14 @@ function openExplorer(startPath = 'C:\\') {
     }
   });
 
-  filesEl.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
-    if (e.target.closest('.file-item')) return;
-    if (e.target.closest('.inline-rename-input')) return;
-    e.preventDefault();
+  function startFilesMarquee(clientX, clientY, target) {
+    if (target.closest('.file-item')) return;
+    if (target.closest('.inline-rename-input')) return;
     win._explorer.selected.clear();
     filesEl.querySelectorAll('.file-item.selected').forEach(el => el.classList.remove('selected'));
 
     beginMarquee(
-      e.clientX, e.clientY,
+      clientX, clientY,
       () => Array.from(filesEl.querySelectorAll('.file-item')),
       (hits) => {
         filesEl.querySelectorAll('.file-item').forEach(el => el.classList.remove('selected'));
@@ -2015,7 +2089,21 @@ function openExplorer(startPath = 'C:\\') {
         });
       }
     );
+  }
+
+  filesEl.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    startFilesMarquee(e.clientX, e.clientY, e.target);
   });
+
+  filesEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    const p = getTouchPoint(e);
+    if (!p) return;
+    startFilesMarquee(p.x, p.y, e.target);
+  }, { passive: true });
+
+  attachLongPressContextMenu(filesEl);
 
   renderNavTree(win, startPath);
   renderExplorerFiles(win, startPath);
@@ -2319,6 +2407,15 @@ function renderExplorerFiles(win, path) {
       item.classList.add('selected');
     });
 
+    item.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (e.target.closest('.inline-rename-input')) return;
+      win._explorer.selected.clear();
+      filesEl.querySelectorAll('.file-item').forEach(el => el.classList.remove('selected'));
+      win._explorer.selected.add(name);
+      item.classList.add('selected');
+    }, { passive: true });
+
     bindCustomDblClick(item, () => {
       const childPath = path === 'C:\\' ? 'C:\\' + name : path + '\\' + name;
       if (isFolder) {
@@ -2495,6 +2592,15 @@ function renderDesktopItems() {
       desktopSelected.add(name);
       div.classList.add('selected');
     });
+
+    div.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (e.target.classList.contains('inline-rename-input')) return;
+      desktopSelected.clear();
+      document.querySelectorAll('.desktop-icons .desktop-icon').forEach(el => el.classList.remove('selected'));
+      desktopSelected.add(name);
+      div.classList.add('selected');
+    }, { passive: true });
 
     div.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -3413,7 +3519,7 @@ function runBatFile(name, node) {
   });
 }
 
-/* ===== Toast（原来可能没有，补一个） ===== */
+/* ===== Toast ===== */
 function openToast(msg) {
   const el = document.createElement('div');
   el.textContent = msg;
